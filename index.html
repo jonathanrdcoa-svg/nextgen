@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Next Generation"/>
+<title>Next Generation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,system-ui,'SF Pro Display',sans-serif;background:#F8F8FA;-webkit-font-smoothing:antialiased;}
+input,select,button{font-family:inherit;}
+</style>
+</head>
+<body>
+<div id="root"><div style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:-apple-system,sans-serif;color:#8E8E93;flex-direction:column;gap:10px"><div style="font-size:24px">Next Generation</div><div>Loading...</div><div style="font-size:12px;color:#CCC">If this doesn't load, check your internet connection</div></div></div>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useCallback}=React;
+
+const SK="finance-plan-v6";
+const storage={
+  get(k){try{const v=localStorage.getItem(k);return v?{value:v}:null;}catch{return null;}},
+  set(k,v){try{localStorage.setItem(k,v);return true;}catch{return false;}},
+};
+
+const todayFn=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+const curMo=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;};
+const moLbl=(m)=>{const[y,mo]=m.split("-");return `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(mo)-1]} ${y}`;};
+const dayInfo=(d)=>{const dt=new Date(d+"T12:00:00");const dn=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];const mn=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];const df=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];return{wd:dn[dt.getDay()],wdf:df[dt.getDay()],sh:`${mn[dt.getMonth()]} ${dt.getDate()}`,full:`${df[dt.getDay()]}, ${mn[dt.getMonth()]} ${dt.getDate()}, ${dt.getFullYear()}`,num:dt.getDate()};};
+const shDay=(d,n)=>{const dt=new Date(d+"T12:00:00");dt.setDate(dt.getDate()+n);return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;};
+
+const EVENTS=[
+  {id:"e001",date:"2026-02-09",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e002",date:"2026-02-09",time:"10:00 AM",title:"\uD83D\uDCDA STUDY - ELE 150 Lab Prep",cat:"school",done:false},
+  {id:"e003",date:"2026-02-09",time:"11:00 AM",title:"\uD83D\uDCCB Create FOCUS 2 Account",cat:"career",done:false},
+  {id:"e004",date:"2026-02-09",time:"1:00 PM",title:"Update LinkedIn - Add 7 Certifications",cat:"career",done:false},
+  {id:"e005",date:"2026-02-09",time:"2:00 PM",title:"\uD83D\uDCDA STUDY - SDV 100 Assignments",cat:"school",done:false},
+  {id:"e006",date:"2026-02-09",time:"2:00 PM",title:"AWS Prep - Leadership Principles Worksheet",cat:"career",done:false},
+  {id:"e007",date:"2026-02-09",time:"8:00 PM",title:"\uD83D\uDCF1 Weekly Work Schedule Update",cat:"work",done:false},
+  {id:"e010",date:"2026-02-10",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e011",date:"2026-02-10",time:"10:00 AM",title:"AWS Prep Day 3: Principles 9-12 & Critical Power",cat:"career",done:false},
+  {id:"e012",date:"2026-02-10",time:"12:00 PM",title:"AWS - Group Prep Call",cat:"career",done:false},
+  {id:"e013",date:"2026-02-10",time:"12:00 PM",title:"NOVA Quiz: ELE 150 ACDC Fundamentals",cat:"school",done:false},
+  {id:"e014",date:"2026-02-10",time:"7:00 PM",title:"DCOA Check-in w/ Xavier Sanchez",cat:"work",done:false},
+  {id:"e020",date:"2026-02-11",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e021",date:"2026-02-11",time:"9:34 AM",title:"SDV 100 - Communicating w/ Others Quiz",cat:"school",done:false},
+  {id:"e022",date:"2026-02-11",time:"5:00 PM",title:"AWS - Group Prep Call",cat:"career",done:false},
+  {id:"e023",date:"2026-02-11",time:"7:00 PM",title:"AWS Prep - Technical Review: Job Reqs",cat:"career",done:false},
+  {id:"e024",date:"2026-02-11",time:"7:30 PM",title:"\uD83D\uDCDA STUDY - General Catch-Up",cat:"school",done:false},
+  {id:"e030",date:"2026-02-12",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e031",date:"2026-02-12",time:"8:00 AM",title:"AWS Prep Day 5: Technical Troubleshooting",cat:"career",done:false},
+  {id:"e032",date:"2026-02-12",time:"8:00 AM",title:"Self Bill $50",cat:"finance",done:false},
+  {id:"e033",date:"2026-02-12",time:"9:35 AM",title:"SDV 100 - College Success (AA 461)",cat:"school",done:false},
+  {id:"e034",date:"2026-02-12",time:"11:00 AM",title:"Work: Sitemetric Shift",cat:"work",done:false},
+  {id:"e035",date:"2026-02-12",time:"1:00 PM",title:"Work - GATE C",cat:"work",done:false},
+  {id:"e036",date:"2026-02-12",time:"6:00 PM",title:"IND 137 - Team Concepts (LW-0102)",cat:"school",done:false},
+  {id:"e037",date:"2026-02-12",time:"11:59 PM",title:"\u26A0\uFE0F DUE: IND 123 Lean Six Sigma",cat:"school",done:false},
+  {id:"e040",date:"2026-02-13",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e041",date:"2026-02-13",time:"4:45 AM",title:"Work: Sitemetric Shift",cat:"work",done:false},
+  {id:"e042",date:"2026-02-13",time:"5:00 AM",title:"Work - ROVER (Morning)",cat:"work",done:false},
+  {id:"e043",date:"2026-02-13",time:"1:00 PM",title:"Work - GATE C",cat:"work",done:false},
+  {id:"e044",date:"2026-02-13",time:"11:59 PM",title:"\u26A0\uFE0F DUE: ELE 150 Labs 1A & 1B",cat:"school",done:false},
+  {id:"e050",date:"2026-02-14",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e051",date:"2026-02-14",time:"",title:"\u2764\uFE0F Valentine's Day",cat:"personal",done:false},
+  {id:"e052",date:"2026-02-14",time:"4:45 AM",title:"Work: Sitemetric Shift",cat:"work",done:false},
+  {id:"e053",date:"2026-02-14",time:"5:00 AM",title:"Work - ROVER (Morning)",cat:"work",done:false},
+  {id:"e054",date:"2026-02-14",time:"11:00 AM",title:"AWS - Group Prep Call",cat:"career",done:false},
+  {id:"e060",date:"2026-02-18",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e061",date:"2026-02-18",time:"10:00 AM",title:"Final AWS prep - review STAR answers",cat:"career",done:false},
+  {id:"e062",date:"2026-02-18",time:"12:30 PM",title:"\uD83D\uDD25 AWS INTERVIEW - Sterling VA",cat:"career",done:false},
+  {id:"e070",date:"2026-03-02",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e071",date:"2026-03-02",time:"2:15 PM",title:"Cap.One CC Payment",cat:"finance",done:false},
+  {id:"e075",date:"2026-03-03",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e076",date:"2026-03-04",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e080",date:"2026-03-05",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e081",date:"2026-03-05",time:"9:35 AM",title:"SDV 100 - College Success",cat:"school",done:false},
+  {id:"e082",date:"2026-03-05",time:"6:00 PM",title:"IND 137 - Team Concepts",cat:"school",done:false},
+  {id:"e085",date:"2026-03-07",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e086",date:"2026-03-08",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e087",date:"2026-03-08",time:"10:00 AM",title:"\uD83D\uDCDA Midterm Prep Begins",cat:"school",done:false},
+  {id:"e090",date:"2026-03-09",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e091",date:"2026-03-09",time:"8:00 PM",title:"\uD83D\uDCC5 Weekly Work Schedule Update",cat:"work",done:false},
+  {id:"e095",date:"2026-03-11",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e096",date:"2026-03-11",time:"6:00 PM",title:"\u26A0\uFE0F IND 137 - MIDTERM EXAM",cat:"school",done:false},
+  {id:"e100",date:"2026-03-12",time:"",title:"Read 1 hour",cat:"personal",done:false},
+  {id:"e101",date:"2026-03-12",time:"9:35 AM",title:"\u26A0\uFE0F SDV 100 - MIDTERM EXAM",cat:"school",done:false},
+  {id:"e110",date:"2026-03-15",time:"4:05 PM",title:"\u2708\uFE0F Maddison Departs HNL\u2192IAD (UA 344, EVEM8F)",cat:"travel",done:false},
+  {id:"e111",date:"2026-03-16",time:"7:21 AM",title:"\u2708\uFE0F Maddison Arrives IAD (Seat 50F)",cat:"travel",done:false},
+];
+
+const BILLS=[
+  {id:"rent",name:"Rent",amount:1000,category:"living",dueDay:1},
+  {id:"geico",name:"GEICO (Car Insurance)",amount:254.79,category:"living",dueDay:15},
+  {id:"gas",name:"Gas",amount:200,category:"living",dueDay:0},
+  {id:"food",name:"Food / Groceries",amount:350,category:"living",dueDay:0},
+  {id:"phone",name:"Phone",amount:80,category:"living",dueDay:1},
+  {id:"nova",name:"NOVA Tuition / Books",amount:100,category:"living",dueDay:15},
+  {id:"retcost",name:"Retinue Music CO Costs",amount:50,category:"living",dueDay:0},
+  {id:"misc",name:"Misc / Buffer",amount:80,category:"living",dueDay:0},
+  {id:"maddison",name:"\u2708\uFE0F Maddison Flight HNL\u2192IAD",amount:0,category:"living",dueDay:15},
+  {id:"yt",name:"YouTube Premium",amount:13.99,category:"sub",dueDay:0},
+  {id:"gym",name:"Planet Fitness",amount:25.05,category:"sub",dueDay:1},
+  {id:"amz",name:"Amazon Prime",amount:7.49,category:"sub",dueDay:0},
+  {id:"pv",name:"Prime Video Channels",amount:6.99,category:"sub",dueDay:0},
+  {id:"goo",name:"Google One",amount:2.99,category:"sub",dueDay:0},
+  {id:"apl",name:"Apple One",amount:2.99,category:"sub",dueDay:0},
+  {id:"ccm",name:"CC Membership",amount:7.92,category:"sub",dueDay:0},
+  {id:"dp1",name:"CreditOne 5x",amount:30,category:"debt",dueDay:0},
+  {id:"dp2",name:"My PREMIER",amount:30,category:"debt",dueDay:0},
+  {id:"dp3",name:"Self Visa",amount:25,category:"debt",dueDay:0},
+  {id:"dp4",name:"NetCredit",amount:50,category:"debt",dueDay:0},
+  {id:"dp5",name:"Peters",amount:250,category:"debt",dueDay:0},
+  {id:"dp6",name:"Flex Rent/\"really\"",amount:150,category:"debt",dueDay:0},
+  {id:"dp7",name:"Lead Bank",amount:135,category:"debt",dueDay:0},
+];
+
+const INIT={
+  creditScore:528,phase:1,
+  debts:[
+    {id:"creditone",name:"CreditOne 5x",balance:531,original:531,payment:30,apr:27,priority:1,status:"active"},
+    {id:"premier",name:"My PREMIER",balance:281,original:281,payment:30,apr:30,priority:2,status:"active"},
+    {id:"selfvisa",name:"Self Visa",balance:145,original:145,payment:25,apr:23,priority:4,status:"active"},
+    {id:"netcredit",name:"NetCredit",balance:500,original:500,payment:50,apr:30,priority:3,status:"active"},
+    {id:"peters",name:"Peters (personal)",balance:2000,original:2000,payment:250,apr:0,priority:6,status:"active"},
+    {id:"icsystems",name:"ICSYSTEMS (collection)",balance:751,original:751,payment:0,apr:0,priority:5,status:"unpaid"},
+    {id:"flexrent",name:"Flex Rent / \"really\"",balance:280,original:505,payment:150,apr:0,priority:7,status:"active"},
+    {id:"leadbank",name:"Lead Bank (2/2)",balance:68,original:135,payment:135,apr:0,priority:8,status:"active"},
+  ],
+  investments:[
+    {id:"roth",name:"Roth IRA",balance:198,monthly:80,target:625,color:"#2E8B57"},
+    {id:"401k",name:"AWS 401(k)",balance:0,monthly:217,target:813,color:"#2E75B6"},
+    {id:"hsa",name:"HSA",balance:0,monthly:0,target:350,color:"#6A0DAD"},
+    {id:"solo",name:"Solo 401(k) (Zorro)",balance:0,monthly:0,target:400,color:"#008080"},
+    {id:"emerg",name:"Emergency Fund",balance:0,monthly:100,target:6600,color:"#D4760A"},
+  ],
+  income:{
+    streams:[
+      {id:"sitemetric",name:"Sitemetric",type:"W-2",rate:18,hoursPerWeek:20,monthly:1560,active:true,color:"#666"},
+      {id:"aws",name:"AWS",type:"W-2",rate:0,hoursPerWeek:40,monthly:4093,active:false,color:"#2E75B6"},
+      {id:"zorro",name:"Zorro Markets LLC",type:"1099",rate:35,hoursPerWeek:0,monthly:0,active:false,color:"#008080"},
+      {id:"retinue",name:"Retinue Music CO",type:"Business",rate:0,hoursPerWeek:0,monthly:100,active:true,color:"#2E8B57"},
+    ],
+    deposits:[],
+  },
+  settlement:{expected:35000,afterFees:23450,arrived:false},
+  bills:BILLS,billsPaid:{},billsMonth:curMo(),
+  events:EVENTS,selectedDate:todayFn(),
+  actions:{
+    phase1:[
+      {id:"a1",text:"Set up autopay on ALL debts",done:false},
+      {id:"a2",text:"Crush AWS interview (Feb 18)",done:false},
+      {id:"a3",text:"Open high-yield savings account",done:false},
+      {id:"a4",text:"Pull free credit reports & dispute errors",done:false},
+      {id:"a5",text:"Follow up with attorney Tim Coffield",done:false},
+      {id:"a6",text:"Enroll in AWS 401(k) at 4% Roth",done:false},
+      {id:"a7",text:"Increase CreditOne payments to $230/mo",done:false},
+      {id:"a8",text:"Evaluate health plan (choose HDHP)",done:false},
+    ],
+    phase2:[
+      {id:"b1",text:"Build Upwork profile with GHL focus",done:false},
+      {id:"b2",text:"Get GHL + Zapier certified",done:false},
+      {id:"b3",text:"Create 3-4 portfolio items",done:false},
+      {id:"b4",text:"Apply for first GHL jobs ($35-40/hr)",done:false},
+      {id:"b5",text:"Close first 5 jobs, collect reviews",done:false},
+      {id:"b6",text:"Kill PREMIER + NetCredit + Self Visa",done:false},
+      {id:"b7",text:"Send ICSYSTEMS pay-for-delete letter",done:false},
+      {id:"b8",text:"Increase Roth IRA to $300/mo",done:false},
+      {id:"b9",text:"Increase 401(k) to 6%",done:false},
+    ],
+    phase3:[
+      {id:"c1",text:"Deploy settlement per plan",done:false},
+      {id:"c2",text:"Max Roth IRA ($7,500 lump sum)",done:false},
+      {id:"c3",text:"Fund emergency to $6,600",done:false},
+      {id:"c4",text:"Pay off Peters completely",done:false},
+      {id:"c5",text:"Settle ICSYSTEMS (pay-for-delete)",done:false},
+      {id:"c6",text:"Increase 401(k) to 12%",done:false},
+      {id:"c7",text:"Enroll in HSA",done:false},
+      {id:"c8",text:"Open Solo 401(k) for Zorro",done:false},
+      {id:"c9",text:"Raise Upwork rates to $50-65/hr",done:false},
+    ],
+    phase4:[
+      {id:"d1",text:"Increase 401(k) to 15%",done:false},
+      {id:"d2",text:"HSA near max ($350/mo)",done:false},
+      {id:"d3",text:"Solo 401(k) ($400/mo)",done:false},
+      {id:"d4",text:"Start I-Bonds or brokerage",done:false},
+      {id:"d5",text:"Credit score 700+ confirmed",done:false},
+      {id:"d6",text:"Refinance car insurance",done:false},
+      {id:"d7",text:"Grow Zorro to $75-100/hr",done:false},
+    ],
+  },
+  scoreHistory:[
+    {month:"Sep",score:567},{month:"Oct",score:524},{month:"Nov",score:464},
+    {month:"Dec",score:492},{month:"Jan",score:511},{month:"Feb",score:528},
+  ],
+};
+
+function fmt(n){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n%1===0?0:2,maximumFractionDigits:2}).format(n);}
+function Bar({value,max,color="#2E8B57",height=8,bg="#E5E7EB"}){const p=max>0?Math.min(100,(value/max)*100):0;return <div style={{width:"100%",height,borderRadius:height/2,background:bg,overflow:"hidden"}}><div style={{width:`${p}%`,height:"100%",borderRadius:height/2,background:color,transition:"width 0.5s"}}/></div>;}
+function Card({children,style={}}){return <div style={{background:"#fff",borderRadius:16,padding:"20px",marginBottom:12,boxShadow:"0 1px 3px rgba(0,0,0,0.08)",border:"1px solid #F0F0F0",...style}}>{children}</div>;}
+function NI({value,onChange,prefix="$",style={}}){const[ed,setEd]=useState(false);const[t,setT]=useState(String(value));const done=()=>{setEd(false);onChange(parseFloat(t)||0);};if(!ed)return <span onClick={()=>{setEd(true);setT(String(value));}} style={{cursor:"pointer",borderBottom:"1px dashed #CCC",padding:"2px 4px",borderRadius:4,...style}}>{prefix}{typeof value==="number"?value.toLocaleString(undefined,{minimumFractionDigits:value%1===0?0:2,maximumFractionDigits:2}):value}</span>;return <input autoFocus type="number" value={t} onChange={e=>setT(e.target.value)} onBlur={done} onKeyDown={e=>e.key==="Enter"&&done()} style={{width:80,padding:"2px 6px",border:"1px solid #007AFF",borderRadius:6,fontSize:14,outline:"none",...style}}/>;}
+function Tog({on,onChange,color="#2E75B6"}){return <button onClick={onChange} style={{width:48,height:28,borderRadius:14,border:"none",cursor:"pointer",background:on?color:"#DDD",position:"relative",transition:"background 0.3s"}}><div style={{width:22,height:22,borderRadius:11,background:"#fff",position:"absolute",top:3,left:on?23:3,transition:"left 0.3s",boxShadow:"0 1px 3px rgba(0,0,0,0.2)"}}/></button>;}
+
+const catColors={school:"#2E75B6",work:"#D4760A",career:"#CC0000",personal:"#8E8E93",finance:"#2E8B57",travel:"#6A0DAD"};
+const catIco={school:"\uD83D\uDCDA",work:"\uD83D\uDCBC",career:"\uD83D\uDE80",personal:"\u2022",finance:"\uD83D\uDCB0",travel:"\u2708\uFE0F"};
+const billCatColors={living:"#2E75B6",sub:"#6A0DAD",debt:"#CC0000"};
+const billCatLabels={living:"Living Expenses",sub:"Subscriptions",debt:"Debt Payments"};
+const billCatIco={living:"\uD83C\uDFE0",sub:"\uD83D\uDD04",debt:"\uD83D\uDCB3"};
+
+function App(){
+  const[data,setData]=useState(null);
+  const[tab,setTab]=useState("planner");
+  const[editDebt,setEditDebt]=useState(null);
+  const[addingBill,setAddingBill]=useState(false);
+  const[addingEvent,setAddingEvent]=useState(false);
+  const[addingDeposit,setAddingDeposit]=useState(false);
+  const[editingStream,setEditingStream]=useState(null);
+  const[newBill,setNewBill]=useState({name:"",amount:"",category:"living",dueDay:""});
+  const[newEvt,setNewEvt]=useState({title:"",time:"",cat:"personal"});
+  const[newDep,setNewDep]=useState({source:"",amount:"",note:""});
+
+  useEffect(()=>{
+    const r=storage.get(SK);
+    if(r&&r.value){try{const p=JSON.parse(r.value);setData({...INIT,...p,income:{...INIT.income,...(p.income||{})},actions:{...INIT.actions,...(p.actions||{})}});}catch{setData(INIT);}}
+    else setData(INIT);
+  },[]);
+
+  const sv=useCallback((d)=>{setData(d);storage.set(SK,JSON.stringify(d));},[]);
+  const upDebt=(id,u)=>sv({...data,debts:data.debts.map(d=>d.id===id?{...d,...u}:d)});
+  const upInv=(id,u)=>sv({...data,investments:data.investments.map(i=>i.id===id?{...i,...u}:i)});
+  const togAct=(ph,id)=>{const k=`phase${ph}`;sv({...data,actions:{...data.actions,[k]:data.actions[k].map(a=>a.id===id?{...a,done:!a.done}:a)}});};
+  const upScore=(s)=>{const ms=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];const mn=ms[new Date().getMonth()];let h=[...data.scoreHistory];if(h.length>0&&h[h.length-1].month===mn)h[h.length-1].score=s;else h.push({month:mn,score:s});sv({...data,creditScore:s,scoreHistory:h});};
+  const togBill=(bid)=>{const k=`${data.billsMonth}_${bid}`;const p={...data.billsPaid};if(p[k])delete p[k];else p[k]=new Date().toISOString();sv({...data,billsPaid:p});};
+  const isBP=(bid)=>!!data.billsPaid[`${data.billsMonth}_${bid}`];
+  const swMo=(dir)=>{const[y,m]=data.billsMonth.split("-").map(Number);let ny=y,nm=m+dir;if(nm>12){nm=1;ny++;}if(nm<1){nm=12;ny--;}sv({...data,billsMonth:`${ny}-${String(nm).padStart(2,"0")}`});};
+  const togEvt=(eid)=>sv({...data,events:data.events.map(e=>e.id===eid?{...e,done:!e.done}:e)});
+  const addEvt=()=>{if(!newEvt.title)return;const e={id:"ev_"+Date.now(),date:data.selectedDate,time:newEvt.time,title:newEvt.title,cat:newEvt.cat,done:false};sv({...data,events:[...data.events,e]});setNewEvt({title:"",time:"",cat:"personal"});setAddingEvent(false);};
+  const delEvt=(eid)=>sv({...data,events:data.events.filter(e=>e.id!==eid)});
+  const addBill=()=>{if(!newBill.name||!newBill.amount)return;const b={id:"cb_"+Date.now(),name:newBill.name,amount:parseFloat(newBill.amount),category:newBill.category,dueDay:parseInt(newBill.dueDay)||0};sv({...data,bills:[...data.bills,b]});setNewBill({name:"",amount:"",category:"living",dueDay:""});setAddingBill(false);};
+  const delBill=(id)=>sv({...data,bills:data.bills.filter(b=>b.id!==id)});
+  const upStream=(id,u)=>{const streams=data.income.streams.map(s=>{if(s.id!==id)return s;const ns={...s,...u};if(u.rate!==undefined||u.hoursPerWeek!==undefined){ns.monthly=Math.round((ns.rate||0)*(ns.hoursPerWeek||0)*4.33);}return ns;});sv({...data,income:{...data.income,streams}});};
+  const addDep=()=>{if(!newDep.amount)return;const d={id:"dep_"+Date.now(),date:todayFn(),source:newDep.source||"Other",amount:parseFloat(newDep.amount),note:newDep.note};sv({...data,income:{...data.income,deposits:[d,...(data.income.deposits||[])]}});setNewDep({source:"",amount:"",note:""});setAddingDeposit(false);};
+  const delDep=(id)=>sv({...data,income:{...data.income,deposits:(data.income.deposits||[]).filter(d=>d.id!==id)}});
+  const resetAll=()=>{setData(INIT);storage.set(SK,JSON.stringify(INIT));};
+
+  if(!data)return <div style={{display:"flex",justifyContent:"center",alignItems:"center",height:"100vh",color:"#8E8E93"}}>Loading...</div>;
+
+  const tDebt=data.debts.reduce((s,d)=>s+d.balance,0);
+  const tOrig=data.debts.reduce((s,d)=>s+d.original,0);
+  const dPaid=tOrig-tDebt;
+  const tInv=data.investments.reduce((s,i)=>s+i.balance,0);
+  const mDebt=data.debts.filter(d=>d.status==="active").reduce((s,d)=>s+d.payment,0);
+  const activeStreams=data.income.streams.filter(s=>s.active);
+  const tIncome=activeStreams.reduce((s,st)=>s+st.monthly,0);
+  const phN={1:"Stabilize & Kill Quick Debts",2:"Debt Avalanche + Zorro",3:"Settlement + Scale Up",4:"Full Wealth Building"};
+  const phC={1:"#CC0000",2:"#D4760A",3:"#6A0DAD",4:"#2E8B57"};
+  const acts=data.actions[`phase${data.phase}`]||[];
+  const actsDn=acts.filter(a=>a.done).length;
+  const sC=data.creditScore>=700?"#2E8B57":data.creditScore>=600?"#D4760A":"#CC0000";
+  const sL=data.creditScore>=740?"Excellent":data.creditScore>=700?"Good":data.creditScore>=600?"Fair":"Poor";
+  const selEvents=(data.events||[]).filter(e=>e.date===data.selectedDate).sort((a,b)=>{if(!a.time)return-1;if(!b.time)return 1;return a.time.localeCompare(b.time);});
+  const tBills=(data.bills||[]).reduce((s,b)=>s+b.amount,0);
+  const paidBills=(data.bills||[]).filter(b=>isBP(b.id));
+  const paidT=paidBills.reduce((s,b)=>s+b.amount,0);
+  const unP=tBills-paidT;
+  const totalDeposits=(data.income.deposits||[]).reduce((s,d)=>s+d.amount,0);
+
+  const tabs=[
+    {id:"planner",label:"Planner",icon:"\uD83D\uDCC5"},
+    {id:"dashboard",label:"Home",icon:"\u2302"},
+    {id:"bills",label:"Bills",icon:"\uD83D\uDCCB"},
+    {id:"debt",label:"Debt",icon:"\uD83D\uDCC9"},
+    {id:"invest",label:"Invest",icon:"\uD83D\uDCC8"},
+    {id:"income",label:"Income",icon:"\uD83D\uDCB0"},
+    {id:"actions",label:"Actions",icon:"\u2713"},
+  ];
+
+  // ===== PLANNER =====
+  const renderPlanner=()=>{
+    const d=data.selectedDate;const di=dayInfo(d);const isToday=d===todayFn();
+    const weekDays=[];for(let i=-3;i<=3;i++)weekDays.push(shDay(d,i));
+    const hasTasks=(dt)=>(data.events||[]).some(e=>e.date===dt);
+    return <div>
+      <Card style={{background:"linear-gradient(135deg,#1B2A4A,#2E4A6A)",color:"#fff",border:"none",padding:"16px 20px"}}>
+        <div style={{fontSize:16,fontWeight:700,opacity:0.9}}>{di.full}</div>
+        {isToday&&<div style={{fontSize:12,opacity:0.6,marginTop:2}}>Today</div>}
+        <div style={{display:"flex",justifyContent:"space-between",marginTop:14}}>
+          {weekDays.map(wd=>{const wi=dayInfo(wd);const sel=wd===d;const isT=wd===todayFn();const has=hasTasks(wd);
+            return <button key={wd} onClick={()=>sv({...data,selectedDate:wd})} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",padding:"8px 2px",borderRadius:12,border:"none",cursor:"pointer",background:sel?"#fff":isT?"rgba(255,255,255,0.15)":"transparent",color:sel?"#1B2A4A":"#fff",transition:"all 0.2s"}}>
+              <span style={{fontSize:10,fontWeight:600,opacity:sel?1:0.6}}>{wi.wd}</span>
+              <span style={{fontSize:18,fontWeight:700,marginTop:2}}>{wi.num}</span>
+              {has&&<div style={{width:5,height:5,borderRadius:3,background:sel?"#007AFF":"rgba(255,255,255,0.5)",marginTop:3}}/>}
+            </button>;
+          })}
+        </div>
+      </Card>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 4px"}}>
+        <button onClick={()=>sv({...data,selectedDate:todayFn()})} style={{fontSize:12,color:"#007AFF",background:"none",border:"none",cursor:"pointer",fontWeight:600}}>Today</button>
+        <span style={{fontSize:13,color:"#8E8E93",fontWeight:600}}>{selEvents.length} task{selEvents.length!==1?"s":""}</span>
+      </div>
+      {selEvents.length===0&&<Card style={{textAlign:"center",padding:30}}>
+        <div style={{fontSize:32,marginBottom:8}}>&#x1F3AF;</div>
+        <div style={{fontSize:15,color:"#8E8E93"}}>No tasks for this day</div>
+        <div style={{fontSize:12,color:"#CCC",marginTop:4}}>Tap + to add one</div>
+      </Card>}
+      {selEvents.map(ev=>{
+        const col=catColors[ev.cat]||"#8E8E93";const ico=catIco[ev.cat]||"\u2022";
+        return <Card key={ev.id} style={{padding:"14px 16px",marginBottom:8,opacity:ev.done?0.55:1,background:ev.done?"#FAFFF9":"#fff"}}>
+          <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
+            <button onClick={()=>togEvt(ev.id)} style={{width:26,height:26,borderRadius:13,border:`2px solid ${ev.done?"#2E8B57":col}`,background:ev.done?"#2E8B57":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer",marginTop:1}}>
+              {ev.done&&<span style={{color:"#fff",fontSize:14,fontWeight:700}}>{"\u2713"}</span>}
+            </button>
+            <div style={{flex:1}}>
+              <div style={{fontSize:15,fontWeight:600,color:ev.done?"#8E8E93":"#1B2A4A",textDecoration:ev.done?"line-through":"none"}}>{ev.title}</div>
+              <div style={{display:"flex",gap:8,marginTop:3}}>
+                {ev.time&&<span style={{fontSize:12,color:"#8E8E93"}}>{ev.time}</span>}
+                <span style={{fontSize:11,color:col,fontWeight:600}}>{ico} {ev.cat}</span>
+              </div>
+            </div>
+            {ev.id.startsWith("ev_")&&<button onClick={()=>delEvt(ev.id)} style={{background:"none",border:"none",color:"#CC0000",fontSize:16,cursor:"pointer",padding:4,flexShrink:0}}>{"\u00D7"}</button>}
+          </div>
+        </Card>;
+      })}
+      {addingEvent?<Card style={{border:"2px dashed #007AFF",background:"#F8FAFF"}}>
+        <div style={{fontSize:14,fontWeight:700,color:"#007AFF",marginBottom:10}}>Add Task</div>
+        <div style={{display:"flex",flexDirection:"column",gap:8}}>
+          <input placeholder="What needs to get done?" value={newEvt.title} onChange={e=>setNewEvt({...newEvt,title:e.target.value})} style={{padding:"10px 12px",border:"1px solid #DDD",borderRadius:10,fontSize:15,outline:"none"}}/>
+          <div style={{display:"flex",gap:8}}>
+            <input placeholder="Time (e.g. 9:00 AM)" value={newEvt.time} onChange={e=>setNewEvt({...newEvt,time:e.target.value})} style={{flex:1,padding:"10px 12px",border:"1px solid #DDD",borderRadius:10,fontSize:14,outline:"none"}}/>
+            <select value={newEvt.cat} onChange={e=>setNewEvt({...newEvt,cat:e.target.value})} style={{padding:"10px",border:"1px solid #DDD",borderRadius:10,fontSize:14,background:"#fff"}}>
+              <option value="personal">Personal</option><option value="school">School</option><option value="work">Work</option><option value="career">Career</option><option value="finance">Finance</option><option value="travel">Travel</option>
+            </select>
+          </div>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={addEvt} style={{flex:1,padding:12,background:"#007AFF",color:"#fff",border:"none",borderRadius:10,fontSize:15,fontWeight:700,cursor:"pointer"}}>Add</button>
+            <button onClick={()=>setAddingEvent(false)} style={{padding:12,background:"#F2F2F7",color:"#333",border:"none",borderRadius:10,fontSize:15,fontWeight:600,cursor:"pointer"}}>Cancel</button>
+          </div>
+        </div>
+      </Card>:
+      <button onClick={()=>setAddingEvent(true)} style={{width:"100%",padding:14,background:"#F8FAFF",color:"#007AFF",border:"2px dashed #007AFF44",borderRadius:12,fontSize:15,fontWeight:600,cursor:"pointer"}}>+ Add Task</button>}
+    </div>;
+  };
+
+  // ===== DASHBOARD =====
+  const renderDash=()=><div>
+    <Card style={{background:`linear-gradient(135deg,${phC[data.phase]},${phC[data.phase]}CC)`,color:"#fff",border:"none"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div><div style={{fontSize:12,opacity:0.8,fontWeight:600,letterSpacing:1,textTransform:"uppercase"}}>Phase {data.phase}/4</div><div style={{fontSize:18,fontWeight:700,marginTop:4}}>{phN[data.phase]}</div></div>
+        <div style={{display:"flex",gap:5}}>{[1,2,3,4].map(p=><button key={p} onClick={()=>sv({...data,phase:p})} style={{width:30,height:30,borderRadius:15,border:"2px solid rgba(255,255,255,0.5)",background:p===data.phase?"#fff":"transparent",color:p===data.phase?phC[data.phase]:"#fff",fontWeight:700,fontSize:13,cursor:"pointer"}}>{p}</button>)}</div>
+      </div>
+      <div style={{marginTop:10}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,opacity:0.8,marginBottom:3}}><span>{actsDn}/{acts.length} done</span><span>{Math.round((actsDn/Math.max(acts.length,1))*100)}%</span></div><Bar value={actsDn} max={acts.length} color="rgba(255,255,255,0.9)" bg="rgba(255,255,255,0.25)" height={5}/></div>
+    </Card>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+      <Card style={{padding:16}}><div style={{fontSize:11,color:"#8E8E93",fontWeight:600}}>Credit Score</div><div style={{fontSize:30,fontWeight:700,color:sC}}>{data.creditScore}</div><div style={{fontSize:11,color:sC,fontWeight:600}}>{sL}</div></Card>
+      <Card style={{padding:16}}><div style={{fontSize:11,color:"#8E8E93",fontWeight:600}}>Total Debt</div><div style={{fontSize:30,fontWeight:700,color:tDebt>0?"#CC0000":"#2E8B57"}}>{fmt(tDebt)}</div><Bar value={dPaid} max={tOrig} color="#2E8B57" height={4}/></Card>
+      <Card style={{padding:16}}><div style={{fontSize:11,color:"#8E8E93",fontWeight:600}}>Bills Due</div><div style={{fontSize:30,fontWeight:700,color:unP>0?"#D4760A":"#2E8B57"}}>{fmt(unP)}</div><div style={{fontSize:11,color:"#2E8B57"}}>{paidBills.length}/{(data.bills||[]).length} paid</div></Card>
+      <Card style={{padding:16}}><div style={{fontSize:11,color:"#8E8E93",fontWeight:600}}>Monthly Income</div><div style={{fontSize:30,fontWeight:700,color:"#008080"}}>{fmt(tIncome)}</div><div style={{fontSize:11,color:"#8E8E93"}}>{activeStreams.map(s=>s.name).join(" + ")}</div></Card>
+    </div>
+    <Card><div style={{fontSize:13,fontWeight:700,color:"#1B2A4A",marginBottom:10}}>Score History</div>
+      <div style={{display:"flex",alignItems:"flex-end",gap:6,height:100}}>{data.scoreHistory.map((s,i)=>{const h=Math.max(10,((s.score-400)/350)*100);const c=s.score>=700?"#2E8B57":s.score>=600?"#D4760A":s.score>=500?"#E8A735":"#CC0000";return <div key={i} style={{flex:1,textAlign:"center"}}><div style={{fontSize:10,fontWeight:700,color:c,marginBottom:3}}>{s.score}</div><div style={{height:`${h}%`,minHeight:8,background:`linear-gradient(180deg,${c},${c}88)`,borderRadius:"5px 5px 2px 2px"}}/><div style={{fontSize:9,color:"#8E8E93",marginTop:3}}>{s.month}</div></div>;})}</div>
+      <div style={{marginTop:10,display:"flex",gap:6,alignItems:"center"}}><span style={{fontSize:11,color:"#8E8E93"}}>Update:</span><NI value={data.creditScore} onChange={upScore} style={{fontWeight:700,color:sC}}/></div>
+    </Card>
+    <Card style={{background:data.settlement.arrived?"#E8F5E9":"#F3E8FF",border:`1px solid ${data.settlement.arrived?"#A5D6A7":"#D1B3FF"}`}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div><div style={{fontSize:11,color:"#6A0DAD",fontWeight:600}}>DMV PROTECTION LAWSUIT</div><div style={{fontSize:20,fontWeight:700,color:data.settlement.arrived?"#2E8B57":"#6A0DAD",marginTop:4}}>{data.settlement.arrived?"SETTLED \u2713":fmt(data.settlement.afterFees)+" expected"}</div></div>
+        <button onClick={()=>sv({...data,settlement:{...data.settlement,arrived:!data.settlement.arrived}})} style={{padding:"8px 14px",borderRadius:20,border:"none",fontSize:11,fontWeight:700,cursor:"pointer",background:data.settlement.arrived?"#2E8B57":"#6A0DAD",color:"#fff"}}>{data.settlement.arrived?"Received":"Mark Received"}</button>
+      </div>
+    </Card>
+  </div>;
+
+  // ===== BILLS =====
+  const renderBills=()=>{
+    const cats={living:[],sub:[],debt:[]};(data.bills||[]).forEach(b=>{if(cats[b.category])cats[b.category].push(b);else cats.living.push(b);});
+    return <div>
+      <Card style={{background:"linear-gradient(135deg,#1B2A4A,#2E4A6A)",color:"#fff",border:"none"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <button onClick={()=>swMo(-1)} style={{background:"rgba(255,255,255,0.15)",border:"none",color:"#fff",width:34,height:34,borderRadius:17,fontSize:18,cursor:"pointer",fontWeight:700}}>{"\u2039"}</button>
+          <div style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:700}}>{moLbl(data.billsMonth)}</div><div style={{fontSize:11,opacity:0.7}}>{paidBills.length}/{(data.bills||[]).length} paid</div></div>
+          <button onClick={()=>swMo(1)} style={{background:"rgba(255,255,255,0.15)",border:"none",color:"#fff",width:34,height:34,borderRadius:17,fontSize:18,cursor:"pointer",fontWeight:700}}>{"\u203A"}</button>
+        </div>
+        <div style={{marginTop:10}}><Bar value={paidBills.length} max={(data.bills||[]).length} color="rgba(255,255,255,0.9)" bg="rgba(255,255,255,0.2)" height={7}/></div>
+        <div style={{display:"flex",justifyContent:"space-between",marginTop:10,fontSize:12}}>
+          <div><div style={{opacity:0.6}}>Total</div><div style={{fontWeight:700,fontSize:16}}>{fmt(tBills)}</div></div>
+          <div style={{textAlign:"center"}}><div style={{opacity:0.6}}>Paid</div><div style={{fontWeight:700,fontSize:16,color:"#7FFF7F"}}>{fmt(paidT)}</div></div>
+          <div style={{textAlign:"right"}}><div style={{opacity:0.6}}>Left</div><div style={{fontWeight:700,fontSize:16,color:unP>0?"#FFB74D":"#7FFF7F"}}>{fmt(unP)}</div></div>
+        </div>
+      </Card>
+      {["living","sub","debt"].map(cat=>{const bills=cats[cat];if(!bills.length)return null;const cp=bills.filter(b=>isBP(b.id)).length;
+        return <div key={cat}>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"10px 4px 4px",marginTop:6}}><div style={{display:"flex",gap:6,alignItems:"center"}}><span>{billCatIco[cat]}</span><span style={{fontSize:13,fontWeight:700,color:billCatColors[cat]}}>{billCatLabels[cat]}</span></div><span style={{fontSize:11,color:"#8E8E93"}}>{cp}/{bills.length}</span></div>
+          {bills.map(b=>{const pd=isBP(b.id);return <Card key={b.id} style={{padding:"12px 16px",marginBottom:6,opacity:pd?0.65:1}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <button onClick={()=>togBill(b.id)} style={{width:26,height:26,borderRadius:8,border:`2px solid ${pd?"#2E8B57":"#DDD"}`,background:pd?"#2E8B57":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer"}}>{pd&&<span style={{color:"#fff",fontSize:14,fontWeight:700}}>{"\u2713"}</span>}</button>
+              <div style={{flex:1}}><div style={{fontSize:14,fontWeight:600,color:pd?"#8E8E93":"#1B2A4A",textDecoration:pd?"line-through":"none"}}>{b.name}</div>{b.dueDay>0&&<div style={{fontSize:10,color:"#8E8E93"}}>Due: {b.dueDay}th</div>}</div>
+              <div style={{display:"flex",alignItems:"center",gap:6}}><span style={{fontSize:15,fontWeight:700,color:pd?"#2E8B57":"#1B2A4A"}}>{fmt(b.amount)}</span>{b.id.startsWith("cb_")&&<button onClick={()=>delBill(b.id)} style={{background:"none",border:"none",color:"#CC0000",fontSize:14,cursor:"pointer"}}>{"\u00D7"}</button>}</div>
+            </div>
+          </Card>;})}
+        </div>;
+      })}
+      {addingBill?<Card style={{border:"2px dashed #007AFF",background:"#F8FAFF"}}><div style={{fontSize:13,fontWeight:700,color:"#007AFF",marginBottom:8}}>Add Bill</div><div style={{display:"flex",flexDirection:"column",gap:8}}><input placeholder="Name" value={newBill.name} onChange={e=>setNewBill({...newBill,name:e.target.value})} style={{padding:"10px",border:"1px solid #DDD",borderRadius:10,fontSize:14,outline:"none"}}/><div style={{display:"flex",gap:8}}><input placeholder="Amount" type="number" value={newBill.amount} onChange={e=>setNewBill({...newBill,amount:e.target.value})} style={{flex:1,padding:"10px",border:"1px solid #DDD",borderRadius:10,fontSize:14,outline:"none"}}/><select value={newBill.category} onChange={e=>setNewBill({...newBill,category:e.target.value})} style={{padding:"10px",border:"1px solid #DDD",borderRadius:10,fontSize:14}}><option value="living">Living</option><option value="sub">Subscription</option><option value="debt">Debt</option></select></div><div style={{display:"flex",gap:8}}><button onClick={addBill} style={{flex:1,padding:10,background:"#007AFF",color:"#fff",border:"none",borderRadius:10,fontSize:14,fontWeight:700,cursor:"pointer"}}>Add</button><button onClick={()=>setAddingBill(false)} style={{padding:10,background:"#F2F2F7",border:"none",borderRadius:10,fontSize:14,cursor:"pointer"}}>Cancel</button></div></div></Card>:
+      <button onClick={()=>setAddingBill(true)} style={{width:"100%",padding:12,background:"#F8FAFF",color:"#007AFF",border:"2px dashed #007AFF44",borderRadius:12,fontSize:14,fontWeight:600,cursor:"pointer",marginTop:6}}>+ Add Bill</button>}
+      <div style={{display:"flex",gap:8,marginTop:10}}>
+        <button onClick={()=>{const p={...data.billsPaid};(data.bills||[]).forEach(b=>{p[`${data.billsMonth}_${b.id}`]=new Date().toISOString();});sv({...data,billsPaid:p});}} style={{flex:1,padding:10,background:"#E8F5E9",color:"#2E8B57",border:"1px solid #C8E6C9",borderRadius:10,fontSize:12,fontWeight:700,cursor:"pointer"}}>Mark All Paid</button>
+        <button onClick={()=>{const p={...data.billsPaid};(data.bills||[]).forEach(b=>{delete p[`${data.billsMonth}_${b.id}`];});sv({...data,billsPaid:p});}} style={{flex:1,padding:10,background:"#FFF3E0",color:"#D4760A",border:"1px solid #FFE0B2",borderRadius:10,fontSize:12,fontWeight:700,cursor:"pointer"}}>Reset Month</button>
+      </div>
+    </div>;
+  };
+
+  // ===== DEBT =====
+  const renderDebt=()=><div>
+    <Card style={{background:"linear-gradient(135deg,#CC0000,#CC0000CC)",color:"#fff",border:"none"}}>
+      <div style={{fontSize:11,opacity:0.8,fontWeight:600,letterSpacing:1}}>TOTAL REMAINING</div><div style={{fontSize:34,fontWeight:700}}>{fmt(tDebt)}</div>
+      <div style={{display:"flex",gap:16,marginTop:6}}><div><span style={{opacity:0.7,fontSize:11}}>Paid</span><div style={{fontWeight:700}}>{fmt(dPaid)}</div></div><div><span style={{opacity:0.7,fontSize:11}}>Monthly</span><div style={{fontWeight:700}}>{fmt(mDebt)}/mo</div></div></div>
+      <div style={{marginTop:8}}><Bar value={dPaid} max={tOrig} color="rgba(255,255,255,0.9)" bg="rgba(255,255,255,0.25)" height={7}/></div>
+    </Card>
+    {data.debts.sort((a,b)=>a.priority-b.priority).map(d=>{const pp=((d.original-d.balance)/d.original)*100;const isE=editDebt===d.id;const dead=d.balance<=0;const sc=dead?"#2E8B57":d.status==="unpaid"?"#CC0000":"#D4760A";
+      return <Card key={d.id} style={{opacity:dead?0.6:1}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+          <div style={{flex:1}}><div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}><span style={{fontSize:14,fontWeight:700,color:dead?"#2E8B57":"#1B2A4A"}}>{d.name}</span>{dead&&<span style={{fontSize:9,background:"#E8F5E9",color:"#2E8B57",padding:"2px 6px",borderRadius:8,fontWeight:700}}>PAID</span>}{d.status==="unpaid"&&!dead&&<span style={{fontSize:9,background:"#FFEBEE",color:"#CC0000",padding:"2px 6px",borderRadius:8,fontWeight:700}}>UNPAID</span>}{d.priority<=3&&!dead&&<span style={{fontSize:9,background:"#FFF3E0",color:"#D4760A",padding:"2px 6px",borderRadius:8,fontWeight:700}}>KILL #{d.priority}</span>}</div><div style={{fontSize:12,color:"#8E8E93",marginTop:4}}>{fmt(d.payment)}/mo{d.apr>0&&<span style={{color:"#CC0000",marginLeft:8}}>APR:{d.apr}%</span>}</div></div>
+          <div style={{textAlign:"right"}}><div style={{fontSize:20,fontWeight:700,color:dead?"#2E8B57":"#CC0000"}}>{fmt(d.balance)}</div><button onClick={()=>setEditDebt(isE?null:d.id)} style={{fontSize:11,color:"#007AFF",background:"none",border:"none",cursor:"pointer",fontWeight:600}}>{isE?"Done":"Edit"}</button></div>
+        </div>
+        <div style={{marginTop:6}}><Bar value={d.original-d.balance} max={d.original} color={dead?"#2E8B57":sc} height={5}/></div>
+        {isE&&<div style={{marginTop:10,padding:10,background:"#F8F8FA",borderRadius:10,display:"flex",flexWrap:"wrap",gap:10}}>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Balance</div><NI value={d.balance} onChange={v=>upDebt(d.id,{balance:v})}/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Payment</div><NI value={d.payment} onChange={v=>upDebt(d.id,{payment:v})}/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>APR</div><NI value={d.apr} onChange={v=>upDebt(d.id,{apr:v})} prefix=""/></div>
+          {!dead&&<button onClick={()=>{upDebt(d.id,{balance:0,status:"paid"});setEditDebt(null);}} style={{padding:"6px 14px",background:"#2E8B57",color:"#fff",border:"none",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer",alignSelf:"flex-end"}}>Paid Off</button>}
+        </div>}
+      </Card>;
+    })}
+  </div>;
+
+  // ===== INVEST =====
+  const renderInv=()=>{const mi=data.investments.reduce((s,i)=>s+i.monthly,0);const proj=[10,20,30].map(y=>({y,v:mi*12*((Math.pow(1.07,y)-1)/0.07)+tInv*Math.pow(1.07,y)}));
+    return <div>
+      <Card style={{background:"linear-gradient(135deg,#2E75B6,#2E75B6CC)",color:"#fff",border:"none"}}><div style={{fontSize:11,opacity:0.8,fontWeight:600,letterSpacing:1}}>TOTAL INVESTED</div><div style={{fontSize:34,fontWeight:700}}>{fmt(tInv)}</div><div style={{fontSize:13,opacity:0.8,marginTop:4}}>Investing {fmt(mi)}/mo</div></Card>
+      {data.investments.map(inv=><Card key={inv.id}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}><div><div style={{fontSize:14,fontWeight:700,color:"#1B2A4A"}}>{inv.name}</div><div style={{fontSize:11,color:"#8E8E93",marginTop:2}}><NI value={inv.monthly} onChange={v=>upInv(inv.id,{monthly:v})} style={{fontWeight:700}}/>/mo <span style={{color:inv.color,marginLeft:6}}>Target:{fmt(inv.target)}</span></div></div><div style={{textAlign:"right"}}><div style={{fontSize:20,fontWeight:700,color:inv.color}}>{fmt(inv.balance)}</div><div style={{fontSize:10,color:"#8E8E93"}}><NI value={inv.balance} onChange={v=>upInv(inv.id,{balance:v})} style={{fontSize:10}}/></div></div></div><div style={{marginTop:6}}><Bar value={inv.monthly} max={inv.target} color={inv.color} height={5}/></div></Card>)}
+      <Card style={{background:"#F8FFF8",border:"1px solid #C8E6C9"}}><div style={{fontSize:13,fontWeight:700,color:"#2E8B57",marginBottom:6}}>Growth Projections (7%)</div><div style={{display:"flex",gap:10}}>{proj.map(p=><div key={p.y} style={{flex:1,textAlign:"center",padding:10,background:"#fff",borderRadius:10,border:"1px solid #E0E0E0"}}><div style={{fontSize:10,color:"#8E8E93"}}>{p.y}yr</div><div style={{fontSize:16,fontWeight:700,color:"#2E8B57",marginTop:3}}>{fmt(Math.round(p.v))}</div></div>)}</div></Card>
+    </div>;
+  };
+
+  // ===== INCOME =====
+  const renderInc=()=><div>
+    <Card style={{background:"linear-gradient(135deg,#008080,#008080CC)",color:"#fff",border:"none"}}>
+      <div style={{fontSize:11,opacity:0.8,fontWeight:600,letterSpacing:1}}>MONTHLY INCOME</div><div style={{fontSize:34,fontWeight:700}}>{fmt(tIncome)}</div><div style={{fontSize:13,opacity:0.8,marginTop:4}}>{fmt(tIncome*12)}/year</div>
+    </Card>
+    {data.income.streams.map(st=>{const isE=editingStream===st.id;
+      return <Card key={st.id} style={{border:st.active?`1px solid ${st.color}22`:"1px solid #F0F0F0"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div><div style={{fontSize:15,fontWeight:700,color:st.active?st.color:"#AAA"}}>{st.name}</div><div style={{fontSize:11,color:"#8E8E93"}}>{st.type}{st.rate>0?` \u2022 $${st.rate}/hr`:""}{st.hoursPerWeek>0?` \u2022 ${st.hoursPerWeek}hr/wk`:""}</div></div>
+          <div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18,fontWeight:700,color:st.active?st.color:"#CCC"}}>{fmt(st.monthly)}</span><Tog on={st.active} onChange={()=>upStream(st.id,{active:!st.active})} color={st.color}/></div>
+        </div>
+        <button onClick={()=>setEditingStream(isE?null:st.id)} style={{fontSize:11,color:"#007AFF",background:"none",border:"none",cursor:"pointer",fontWeight:600,marginTop:6}}>{isE?"Done":"Edit"}</button>
+        {isE&&<div style={{marginTop:10,padding:10,background:"#F8F8FA",borderRadius:10,display:"flex",flexWrap:"wrap",gap:12}}>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Name</div><input value={st.name} onChange={e=>upStream(st.id,{name:e.target.value})} style={{padding:"4px 8px",border:"1px solid #DDD",borderRadius:6,fontSize:13,width:120}}/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Rate/hr</div><NI value={st.rate} onChange={v=>upStream(st.id,{rate:v})}/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Hrs/Wk</div><NI value={st.hoursPerWeek} onChange={v=>upStream(st.id,{hoursPerWeek:v})} prefix=""/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Monthly</div><NI value={st.monthly} onChange={v=>upStream(st.id,{monthly:v})}/></div>
+          <div><div style={{fontSize:10,color:"#8E8E93",marginBottom:3}}>Type</div><select value={st.type} onChange={e=>upStream(st.id,{type:e.target.value})} style={{padding:"4px 8px",border:"1px solid #DDD",borderRadius:6,fontSize:12}}><option value="W-2">W-2</option><option value="1099">1099</option><option value="Business">Business</option></select></div>
+        </div>}
+      </Card>;
+    })}
+    <Card style={{border:"1px solid #E3F2FD",background:"#FAFCFF"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+        <div><div style={{fontSize:14,fontWeight:700,color:"#2E75B6"}}>Deposits & Extra Income</div><div style={{fontSize:11,color:"#8E8E93"}}>Track side payments, tips, one-time deposits</div></div>
+        <div style={{fontSize:16,fontWeight:700,color:"#2E8B57"}}>{fmt(totalDeposits)}</div>
+      </div>
+      {(data.income.deposits||[]).slice(0,10).map(d=><div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:"1px solid #F5F5F5"}}>
+        <div><div style={{fontSize:13,fontWeight:600}}>{d.source}</div><div style={{fontSize:10,color:"#8E8E93"}}>{d.date}{d.note?` \u2022 ${d.note}`:""}</div></div>
+        <div style={{display:"flex",alignItems:"center",gap:6}}><span style={{fontSize:15,fontWeight:700,color:"#2E8B57"}}>+{fmt(d.amount)}</span><button onClick={()=>delDep(d.id)} style={{background:"none",border:"none",color:"#CC0000",fontSize:12,cursor:"pointer"}}>{"\u00D7"}</button></div>
+      </div>)}
+      {addingDeposit?<div style={{marginTop:10,display:"flex",flexDirection:"column",gap:8}}>
+        <div style={{display:"flex",gap:8}}><input placeholder="Source" value={newDep.source} onChange={e=>setNewDep({...newDep,source:e.target.value})} style={{flex:1,padding:"8px",border:"1px solid #DDD",borderRadius:8,fontSize:13,outline:"none"}}/><input placeholder="Amount" type="number" value={newDep.amount} onChange={e=>setNewDep({...newDep,amount:e.target.value})} style={{width:80,padding:"8px",border:"1px solid #DDD",borderRadius:8,fontSize:13,outline:"none"}}/></div>
+        <input placeholder="Note (optional)" value={newDep.note} onChange={e=>setNewDep({...newDep,note:e.target.value})} style={{padding:"8px",border:"1px solid #DDD",borderRadius:8,fontSize:13,outline:"none"}}/>
+        <div style={{display:"flex",gap:8}}><button onClick={addDep} style={{flex:1,padding:10,background:"#2E8B57",color:"#fff",border:"none",borderRadius:8,fontSize:13,fontWeight:700,cursor:"pointer"}}>Add</button><button onClick={()=>setAddingDeposit(false)} style={{padding:10,background:"#F2F2F7",border:"none",borderRadius:8,fontSize:13,cursor:"pointer"}}>Cancel</button></div>
+      </div>:<button onClick={()=>setAddingDeposit(true)} style={{width:"100%",padding:10,background:"#E8F5E9",color:"#2E8B57",border:"1px dashed #A5D6A7",borderRadius:8,fontSize:13,fontWeight:600,cursor:"pointer",marginTop:8}}>+ Log Deposit</button>}
+    </Card>
+  </div>;
+
+  // ===== ACTIONS =====
+  const renderAct=()=><div>
+    {[1,2,3,4].map(ph=>{const k=`phase${ph}`;const items=data.actions[k];const dn=items.filter(a=>a.done).length;const isA=ph===data.phase;
+      return <Card key={ph} style={{border:isA?`2px solid ${phC[ph]}`:"1px solid #F0F0F0",opacity:ph>data.phase?0.5:1}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}><div><div style={{fontSize:10,color:phC[ph],fontWeight:700}}>PHASE {ph}{isA?" \u2014 CURRENT":""}</div><div style={{fontSize:14,fontWeight:700,color:"#1B2A4A"}}>{phN[ph]}</div></div><span style={{fontSize:12,fontWeight:700,color:dn===items.length?"#2E8B57":"#8E8E93"}}>{dn}/{items.length}</span></div>
+        <Bar value={dn} max={items.length} color={phC[ph]} height={4}/>
+        <div style={{marginTop:8}}>{items.map(a=><div key={a.id} onClick={()=>togAct(ph,a.id)} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderBottom:"1px solid #F5F5F5",cursor:"pointer"}}><div style={{width:20,height:20,borderRadius:5,border:`2px solid ${a.done?"#2E8B57":"#DDD"}`,background:a.done?"#2E8B57":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{a.done&&<span style={{color:"#fff",fontSize:12,fontWeight:700}}>{"\u2713"}</span>}</div><span style={{fontSize:13,color:a.done?"#8E8E93":"#333",textDecoration:a.done?"line-through":"none"}}>{a.text}</span></div>)}</div>
+      </Card>;
+    })}
+    <button onClick={resetAll} style={{width:"100%",padding:10,background:"#FFF5F5",color:"#CC0000",border:"1px solid #FFCDD2",borderRadius:12,fontSize:12,fontWeight:600,cursor:"pointer",marginTop:6}}>Reset All Data</button>
+  </div>;
+
+  return <div style={{fontFamily:"-apple-system,system-ui,'SF Pro Display',sans-serif",background:"#F8F8FA",minHeight:"100vh",maxWidth:480,margin:"0 auto",padding:"16px 14px 90px"}}>
+    <div style={{textAlign:"center",marginBottom:16}}><div style={{fontSize:24,fontWeight:800,color:"#1B2A4A",letterSpacing:"-0.5px"}}>Next Generation</div><div style={{fontSize:11,color:"#8E8E93"}}>Jonathan Rangel \u2014 Financial Command Center</div></div>
+    <div style={{display:"flex",gap:2,background:"#F2F2F7",borderRadius:12,padding:3,marginBottom:16}}>
+      {tabs.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,padding:"7px 2px",border:"none",borderRadius:10,fontSize:10,fontWeight:600,background:tab===t.id?"#fff":"transparent",color:tab===t.id?"#1B2A4A":"#8E8E93",boxShadow:tab===t.id?"0 1px 4px rgba(0,0,0,0.1)":"none",cursor:"pointer",transition:"all 0.2s"}}><div style={{fontSize:14,marginBottom:1}}>{t.icon}</div>{t.label}</button>)}
+    </div>
+    {tab==="planner"&&renderPlanner()}
+    {tab==="dashboard"&&renderDash()}
+    {tab==="bills"&&renderBills()}
+    {tab==="debt"&&renderDebt()}
+    {tab==="invest"&&renderInv()}
+    {tab==="income"&&renderInc()}
+    {tab==="actions"&&renderAct()}
+  </div>;
+}
+
+ReactDOM.render(<App/>, document.getElementById("root"));
+</script>
+</body>
+</html>
